@@ -11,8 +11,9 @@ Sessions: P = 20261015T063036Z_ht_pilot (pilot protocol, silent, 151 s); S = 202
 | Arrivals within 1 ms of the previous (%) | 35 | 0 | 0 |
 | Gap between arrivals, p99 (ms) | 94 (69 to 129) | 43 (40 to 44) | 45 (41 to 50) |
 | Timestamp lag behind reference, impulsive (ms) | 5.0 (-7.5 to 9.4) | -2.8 (-10.8 to 1.3) | -9.4 (-11.8 to -0.9) |
-| Motion-to-data delay, median (ms) | 40 (28 to 51) | 83 (57 to 91) | 83 (66 to 86) |
-| Motion-to-data delay, p95 (ms) | 81 (69 to 100) | 91 (67 to 95) | 87 (72 to 90) |
+| Motion-to-data delay, median (ms) | 42 (29 to 50) | 85 (59 to 91) | 85 (70 to 87) |
+| Motion-to-data delay, p95 (ms) | 82 (70 to 99) | 92 (70 to 98) | 89 (75 to 91) |
+| Motion-to-data delay, median, whole-session lag (as submitted) (ms) | 40 (28 to 51) | 83 (57 to 91) | 83 (66 to 86) |
 | Timestamp to arrival (headphones) / capture to delivery (camera), median (ms) | 40 (31 to 43) | 68 (51 to 84) | 68 (51 to 84) |
 | Processing per frame, median (ms) | – | 9.0 (6.9 to 10.9) | 14.2 (12.0 to 16.3) |
 | CPU, share of one core (%) | – (in recorder) | 32 | recorder incl. Vision 41 |
@@ -61,3 +62,104 @@ Drift checks (rows K1, K2, K3, K4): headphone rate 47.7/46.7/46.3/47.2 Hz, 20/26
 | D2 | 2 | AirPods Max 2 | music | 20.3 | 49.5 | 4.7 | -4.8 | 29 / 74 / 61 | 28.6 / 1.5 / 4.4 | 21.4 / 1.8 / 5.1 | 2.0 / 3.0 |
 
 AirPods Max 2 by audio (core and drift sessions): silent C1,C3: 45.0 (44.0 to 46.1) Hz, 35.9 (28.7 to 43.1) gaps/min; music C2,D1,C4,D2: 49.6 (49.5 to 49.7) Hz, 4.5 (2.7 to 5.3) gaps/min
+
+# Revision 1 tables (block-bootstrap 95 % CIs; blocks = protocol steps, still periods or holds, within sessions)
+
+## R-A. MAE (deg): pooled [95 % CI]; median over sessions (range)
+
+| Tracker | Samples | State | Yaw | Pitch | Roll |
+|---|---|---|---|---|---|
+| AirPods Max 2 | own | still | 0.8 [0.7, 0.9]; sessions 0.8 (0.7 to 0.9) | 0.7 [0.6, 0.8]; sessions 0.7 (0.6 to 0.7) | 0.6 [0.6, 0.7]; sessions 0.6 (0.5 to 1.0) |
+| AirPods Max 2 | own | moving | 3.2 [2.6, 3.9]; sessions 3.3 (2.7 to 3.5) | 1.9 [1.7, 2.1]; sessions 1.9 (1.8 to 1.9) | 1.9 [1.5, 2.3]; sessions 1.9 (1.6 to 2.0) |
+| AirPods Max 2 | common | still | 0.8 [0.7, 0.9]; sessions 0.8 (0.7 to 0.9) | 0.7 [0.6, 0.8]; sessions 0.7 (0.6 to 0.7) | 0.6 [0.6, 0.7]; sessions 0.6 (0.5 to 1.0) |
+| AirPods Max 2 | common | moving | 1.7 [1.4, 2.0]; sessions 1.7 (1.5 to 1.8) | 1.6 [1.4, 1.8]; sessions 1.6 (1.4 to 1.8) | 1.4 [1.2, 1.7]; sessions 1.4 (1.3 to 1.5) |
+| AirPods Max 2 | own, yaw not detrended | still | 5.0 [4.4, 5.6]; sessions 5.0 (2.5 to 7.5) | 0.7 [0.6, 0.8]; sessions 0.7 (0.6 to 0.7) | 0.6 [0.6, 0.7]; sessions 0.6 (0.5 to 1.0) |
+| AirPods Max 2 | own, yaw not detrended | moving | 6.4 [5.8, 7.0]; sessions 6.4 (4.3 to 8.0) | 1.9 [1.7, 2.1]; sessions 1.9 (1.8 to 1.9) | 1.9 [1.5, 2.3]; sessions 1.9 (1.6 to 2.0) |
+| AirPods Max 2 | common, yaw not detrended | still | 5.0 [4.4, 5.6]; sessions 5.0 (2.5 to 7.5) | 0.7 [0.6, 0.8]; sessions 0.7 (0.6 to 0.7) | 0.6 [0.6, 0.7]; sessions 0.6 (0.5 to 1.0) |
+| AirPods Max 2 | common, yaw not detrended | moving | 5.5 [5.0, 6.0]; sessions 5.4 (3.3 to 7.4) | 1.6 [1.4, 1.8]; sessions 1.6 (1.4 to 1.8) | 1.4 [1.2, 1.7]; sessions 1.4 (1.3 to 1.5) |
+| MediaPipe | own | still | 0.9 [0.8, 1.0]; sessions 0.9 (0.8 to 1.1) | 0.7 [0.6, 0.8]; sessions 0.6 (0.5 to 1.1) | 0.5 [0.5, 0.5]; sessions 0.5 (0.4 to 0.5) |
+| MediaPipe | own | moving | 1.6 [1.5, 1.8]; sessions 1.7 (1.5 to 1.7) | 1.2 [1.0, 1.3]; sessions 1.1 (0.9 to 1.6) | 1.0 [0.9, 1.2]; sessions 1.0 (0.9 to 1.2) |
+| MediaPipe | common | still | 0.9 [0.8, 1.0]; sessions 0.9 (0.8 to 1.1) | 0.7 [0.6, 0.8]; sessions 0.6 (0.5 to 1.1) | 0.5 [0.5, 0.5]; sessions 0.5 (0.4 to 0.5) |
+| MediaPipe | common | moving | 1.6 [1.5, 1.8]; sessions 1.7 (1.5 to 1.7) | 1.2 [1.0, 1.3]; sessions 1.1 (0.9 to 1.6) | 1.0 [0.9, 1.2]; sessions 1.0 (0.9 to 1.3) |
+| Apple Vision | own | still | 2.1 [1.8, 2.3]; sessions 2.0 (1.9 to 2.3) | 2.4 [2.2, 2.8]; sessions 2.5 (2.3 to 2.6) | 1.2 [1.1, 1.4]; sessions 1.3 (1.0 to 1.4) |
+| Apple Vision | own | moving | 4.4 [3.9, 4.8]; sessions 4.3 (4.2 to 4.7) | 5.0 [4.5, 5.7]; sessions 5.0 (4.8 to 5.3) | 2.8 [2.5, 3.1]; sessions 2.8 (2.7 to 3.1) |
+| Apple Vision | common | still | 2.1 [1.8, 2.3]; sessions 2.0 (1.8 to 2.3) | 2.4 [2.2, 2.8]; sessions 2.4 (2.3 to 2.6) | 1.2 [1.1, 1.4]; sessions 1.3 (1.0 to 1.4) |
+| Apple Vision | common | moving | 3.8 [3.4, 4.2]; sessions 3.7 (3.6 to 4.2) | 4.1 [3.7, 4.5]; sessions 4.1 (3.5 to 4.9) | 2.3 [2.0, 2.5]; sessions 2.2 (2.0 to 2.7) |
+
+Common = samples where the reference and all three trackers have a pose.
+
+## R-B. Share of reference-valid time with a pose (%); in brackets the common subset
+
+| Tracker | All | Still | Moving |
+|---|---|---|---|
+| AirPods Max 2 | 94 (86) | 93 (93) | 94 (81) |
+| MediaPipe | 91 (86) | 100 (93) | 86 (81) |
+| Apple Vision | 100 (86) | 100 (93) | 100 (81) |
+
+## R-C. Latency from one lag per impulsive step
+
+| Tracker | Step lag median [95 % CI] (ms) | Steps (dropped) | Session medians (ms) | Motion-to-data, impulsive lag: median of sessions (range) (ms) | p95 (ms) |
+|---|---|---|---|---|---|
+| AirPods Max 2 | 3.4 [-0.4, 5.7] | 40 (3) | -7.8 to 9.1 | 42 (29 to 50) | 82 |
+| MediaPipe | -6.7 [-9.9, -0.2] | 41 (2) | -12.3 to 1.8 | 85 (59 to 91) | 92 |
+| Apple Vision | -6.1 [-7.8, -4.9] | 35 (8) | -9.5 to -1.6 | 85 (70 to 87) | 89 |
+
+## R-D. Headphone yaw drift with 95 % CI (resampling still periods)
+
+| Session | Drift (deg/min) | 95 % CI | Still periods |
+|---|---|---|---|
+| P | -1.01 | -1.31 to -0.51 | 24 |
+| S | -1.31 | -1.80 to -0.93 | 14 |
+| C1 | +1.79 | 1.66 to 1.95 | 88 |
+| C2 | +1.92 | 1.81 to 2.07 | 98 |
+| D1 | +5.57 | 5.37 to 5.79 | 390 |
+| C3 | -5.15 | -5.21 to -5.08 | 111 |
+| C4 | -5.13 | -5.19 to -5.08 | 109 |
+| D2 | -4.81 | -4.82 to -4.79 | 438 |
+| K1 | -5.03 | -5.12 to -4.94 | 104 |
+| K2 | +6.20 | 6.09 to 6.30 | 93 |
+| K3 | +6.19 | 6.12 to 6.26 | 109 |
+| K4 | +6.41 | 6.33 to 6.47 | 103 |
+
+## R-E. Camera capture-to-delivery delay per session (ms)
+
+| Session | Minutes | Median | 5-95 % | Per-minute medians, range | Frame interval median (p1-p99) |
+|---|---|---|---|---|---|
+| P | 2.5 | 84 | 67 to 87 | 84 to 84 | 33.34 (33.33 to 33.34) |
+| S | 0.8 | 83 | 65 to 87 | 83 to 83 | 33.34 (33.33 to 33.34) |
+| C1 | 5.5 | 84 | 68 to 87 | 70 to 84 | 33.34 (33.33 to 33.34) |
+| C2 | 5.5 | 78 | 63 to 85 | 67 to 83 | 33.34 (33.33 to 33.34) |
+| D1 | 20.3 | 67 | 53 to 84 | 60 to 84 | 33.34 (33.33 to 33.34) |
+| C3 | 5.6 | 57 | 46 to 64 | 56 to 61 | 33.34 (33.33 to 33.34) |
+| C4 | 5.5 | 51 | 45 to 60 | 50 to 58 | 33.34 (33.33 to 33.34) |
+| D2 | 20.3 | 61 | 49 to 70 | 54 to 68 | 33.34 (33.33 to 33.34) |
+| K1 | 5.5 | 67 | 46 to 71 | 59 to 68 | 33.34 (33.33 to 33.34) |
+| K2 | 5.5 | 71 | 60 to 75 | 71 to 72 | 33.34 (33.33 to 33.34) |
+| K3 | 5.6 | 67 | 56 to 70 | 65 to 67 | 33.34 (33.33 to 33.34) |
+| K4 | 5.5 | 67 | 58 to 71 | 67 to 68 | 33.34 (33.33 to 33.34) |
+
+## R-F. Angle scale against the reference from pairs of held poses at most 20 s apart (gain [95 % CI], pairs)
+
+Holds per session: C1 89, C2 98, C3 111, C4 109
+
+| Tracker | All pairs | Yaw pairs | Pitch pairs |
+|---|---|---|---|
+| AirPods Max 2 | 1.053 [1.035, 1.072], 1321 | 1.051 [1.026, 1.076], 754 | 1.057 [1.033, 1.080], 411 |
+| MediaPipe | 1.074 [1.053, 1.095], 1345 | 1.098 [1.068, 1.129], 767 | 1.020 [1.002, 1.037], 421 |
+| Apple Vision | 1.133 [1.068, 1.192], 1345 | 1.209 [1.155, 1.268], 767 | 0.976 [0.887, 1.067], 421 |
+
+## R-H. Desk-work drift, continuous piecewise-linear fit (two breakpoints by least squares, 1 s medians)
+
+- D1: breakpoints 340 s and 940 s; slopes +2.8, +7.6, -1.5 deg/min; rms residual 0.80 deg
+- D2: breakpoints 410 s and 720 s; slopes -5.0, -4.8, -4.7 deg/min; rms residual 0.69 deg
+
+## R-G. Alignment fitted on protocol steps 1-4 only: pooled MAE (deg), whole-session fit in brackets
+
+| Tracker | State | Yaw | Pitch | Roll |
+|---|---|---|---|---|
+| AirPods Max 2 | still | 0.8 (0.8) | 0.9 (0.7) | 0.9 (0.6) |
+| AirPods Max 2 | moving | 3.2 (3.2) | 1.8 (1.9) | 2.1 (1.9) |
+| MediaPipe | still | 1.1 (0.9) | 0.9 (0.7) | 0.6 (0.5) |
+| MediaPipe | moving | 1.6 (1.6) | 1.3 (1.2) | 1.3 (1.0) |
+| Apple Vision | still | 2.2 (2.1) | 2.6 (2.4) | 1.5 (1.2) |
+| Apple Vision | moving | 4.5 (4.4) | 5.3 (5.0) | 3.4 (2.8) |

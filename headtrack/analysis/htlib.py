@@ -1103,8 +1103,14 @@ def laser_check(s, tracks, hold_s=3.0, max_spread_deg=1.0, min_samples=5):
     return out
 
 
-def analyze_session(path, keep_series=False):
-    """Analyse one session folder. Returns (result dict, series dict or None)."""
+STEP_LAG_MIN_OVERLAP = 800  # 0.8 s of 1 ms samples with both reference and tracker valid
+STEP_LAG_MAX_S = 0.5  # largest lag searched per step (as estimate_lag's default)
+
+
+def analyze_session(path, keep_series=False, align_steps=None):
+    """Analyse one session folder. Returns (result dict, series dict or None).
+    align_steps=(first, last): fit the frame alignment on those protocol steps
+    only (default: the whole session)."""
     s = Session(path)
     res = {"session": os.path.basename(os.path.normpath(path)), "t0_ns": s.t0, "notes": [], "trackers": {}}
     series = {} if keep_series else None
@@ -1177,10 +1183,24 @@ def analyze_session(path, keep_series=False):
         k: [float(np.nanmin(ref_ang[:, i])), float(np.nanmax(ref_ang[:, i]))] if Vr.any() else None
         for i, k in enumerate(("yaw", "pitch", "roll"))
     }
+    # Protocol step number (1-based) of each grid sample, 0 outside any step:
+    # the blocks for bootstrap confidence intervals (revision 1, R1.4).
+    step_grid = np.zeros(len(g10), dtype=int)
+    for k, (t, dur, _) in enumerate(s.steps(), 1):
+        step_grid[(g10 >= t) & (g10 < t + dur)] = k
+    # Samples the alignment (A, B) is fitted on: the whole session by default;
+    # align_steps=(first, last) fits it on those protocol steps only.
+    align_grid = np.ones(len(g10), dtype=bool)
+    if align_steps is not None:
+        align_grid = (step_grid >= align_steps[0]) & (step_grid <= align_steps[1])
+        res["alignment_fitted_on"] = "protocol steps %d-%d" % tuple(align_steps)
+    else:
+        res["alignment_fitted_on"] = "whole session"
     if keep_series:
         series["t"] = g10
         series["reference"] = ref_ang
         series["still"] = still_grid
+        series["step"] = step_grid
 
     # Headphone heading jumps: the drift fit stops 1 s before the first one.
     jumps = heading_jumps(s) if "airpods" in variants else []
@@ -1233,6 +1253,24 @@ def analyze_session(path, keep_series=False):
                          "seconds": float(sum(b - a for a, b in win)), "steps": len(win)}
         if segs:
             out["latency_ms"]["by_segment"] = segs
+            # Motion-to-data with the impulsive-step lag (revision 1, X1): the
+            # whole-session lag above also covers smooth steps, where predictive
+            # fusion can make the tracker look earlier than it is.
+            li = (segs.get("impulsive") or {}).get("sample_time_lag")
+            if li is not None:
+                out["latency_ms"]["motion_to_data_impulsive"] = pct(li + internal, ("median", "p95", "p99", "max", "mean"))
+        # One lag per impulsive step: the unit for confidence intervals (revision 1, R1.4).
+        per_step = []
+        for a, b in windows.get("impulsive") or []:
+            # reference inside the step; tracker over the step plus the largest lag searched,
+            # so every lag sees the whole step
+            m = window_mask(g1, [(a, b)])
+            mt = window_mask(g1, [(a, b + STEP_LAG_MAX_S)])
+            l, c, _, _ = estimate_lag(sp1, ok1 & m, spt, okt & mt, LATENCY_DT, lag_max=STEP_LAG_MAX_S,
+                                      min_overlap=STEP_LAG_MIN_OVERLAP)
+            per_step.append({"t_s": float(a), "lag_ms": l * 1e3 if np.isfinite(l) else None,
+                             "corr": c if np.isfinite(c) else None})
+        out["latency_ms"]["impulsive_steps"] = per_step
         if not np.isfinite(lag_s):
             res["notes"].append("%s: latency not found (too little overlap with the reference)" % name)
             continue
@@ -1243,7 +1281,7 @@ def analyze_session(path, keep_series=False):
         for cand in tracks:
             Qt, Vt = resample(cand, g10, gap, shift=lag_s)
             both = Vr & Vt
-            al = align(Qr, Qt, both, ALIGN_DT)
+            al = align(Qr, Qt, both & align_grid, ALIGN_DT)
             if al is None:
                 continue
             tried.append({**cand.detail, "residual_median_deg": al["residual_deg"]["median"]})

@@ -26,6 +26,12 @@ inline uint64_t nowTicks() noexcept ECHO_RT { return mach_absolute_time(); }
 
 // Pure libm computation, no allocation or locking.
 inline double sin(double x) noexcept ECHO_RT { return std::sin(x); }
+inline float sinf(float x) noexcept ECHO_RT { return std::sin(x); }
+inline float cosf(float x) noexcept ECHO_RT { return std::cos(x); }
+inline float sqrtf(float x) noexcept ECHO_RT { return std::sqrt(x); }
+inline float atan2f(float y, float x) noexcept ECHO_RT { return std::atan2(y, x); }
+inline float asinf(float x) noexcept ECHO_RT { return std::asin(x); }
+inline float expf(float x) noexcept ECHO_RT { return std::exp(x); }
 
 #pragma clang diagnostic pop
 

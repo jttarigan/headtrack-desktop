@@ -25,6 +25,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import htlib as h
+import revision_stats as rs
+
+CALIBRATION_STEPS = (1, 4)  # protocol steps 1-4: hold still, slow turns, nods, tilts (40 s)
 
 ALL_TRACKERS = ("airpods", "airpods_pro", "mediapipe", "vision")
 TRACKERS = ALL_TRACKERS  # narrowed in main() to the trackers present in the sessions
@@ -161,6 +164,94 @@ def fig1_architecture(path):
     plt.close(fig)
 
 
+def revision_tables(RV, f):
+    """tables.md sections for revision 1 (PLAN_R1.md); numbers from N['revision']."""
+    names = [n for n in TRACKERS if n in RV["agreement"]]
+    L = ["", "# Revision 1 tables (block-bootstrap 95 % CIs; blocks = protocol steps, still periods or holds, within sessions)"]
+
+    def mae_cell(d):
+        p = d["pooled"]
+        if not p:
+            return "–"
+        ci = "[%s, %s]" % (f(p["ci_low"]), f(p["ci_high"])) if p["ci_low"] is not None else ""
+        return "%s %s; sessions %s (%s to %s)" % (f(p["mae"]), ci, f(d["session_median"]), f(d["session_min"]), f(d["session_max"]))
+    L += ["", "## R-A. MAE (deg): pooled [95 % CI]; median over sessions (range)", "",
+          "| Tracker | Samples | State | Yaw | Pitch | Roll |", "|---|---|---|---|---|---|"]
+    for n in names:
+        for sub, title in (("own", "own"), ("common", "common"), ("own_not_detrended", "own, yaw not detrended"),
+                           ("common_not_detrended", "common, yaw not detrended")):
+            if sub not in RV["agreement"][n]:
+                continue
+            for st in ("still", "moving"):
+                L.append("| %s | %s | %s | %s |" % (LABEL[n], title, st, " | ".join(mae_cell(RV["agreement"][n][sub][st][ax])
+                                                                                for ax in ("yaw", "pitch", "roll"))))
+    L += ["", "Common = samples where the reference and all three trackers have a pose.",
+          "", "## R-B. Share of reference-valid time with a pose (%); in brackets the common subset", "",
+          "| Tracker | All | Still | Moving |", "|---|---|---|---|"]
+    for n in names:
+        c = RV["coverage"][n]
+        L.append("| %s | %s |" % (LABEL[n], " | ".join("%s (%s)" % (f(100 * c[st]["share"], 0), f(100 * c[st]["common_share"], 0))
+                                                       if c[st]["share"] is not None else "–" for st in ("all", "still", "moving"))))
+    L += ["", "## R-C. Latency from one lag per impulsive step", "",
+          "| Tracker | Step lag median [95 % CI] (ms) | Steps (dropped) | Session medians (ms) | Motion-to-data, impulsive lag: median of sessions (range) (ms) | p95 (ms) |",
+          "|---|---|---|---|---|---|"]
+    for n in names:
+        d = RV["latency"][n]
+        if not d:
+            continue
+        m = d["motion_to_data_impulsive"]
+        L.append("| %s | %s [%s, %s] | %d (%d) | %s to %s | %s (%s to %s) | %s |" % (
+            LABEL[n], f(d["step_lag_median_ms"]), f(d["step_lag_ci_ms"][0]), f(d["step_lag_ci_ms"][1]), d["steps"],
+            d["steps_dropped"], f(d["session_median_range_ms"][0]), f(d["session_median_range_ms"][1]),
+            f(m["median_of_sessions_ms"], 0), f((m["range_ms"] or [None])[0], 0), f((m["range_ms"] or [None, None])[1], 0),
+            f(m["p95_median_of_sessions_ms"], 0)))
+    L += ["", "## R-D. Headphone yaw drift with 95 % CI (resampling still periods)", "",
+          "| Session | Drift (deg/min) | 95 % CI | Still periods |", "|---|---|---|---|"]
+    for k, d in RV["drift_ci"].items():
+        if d:
+            L.append("| %s | %+.2f | %s to %s | %d |" % (k, d["deg_per_min"], f(d["ci_low"], 2), f(d["ci_high"], 2), d["periods"]))
+    L += ["", "## R-E. Camera capture-to-delivery delay per session (ms)", "",
+          "| Session | Minutes | Median | 5-95 % | Per-minute medians, range | Frame interval median (p1-p99) |",
+          "|---|---|---|---|---|---|"]
+    for k, d in RV["camera_delay"].items():
+        if d:
+            pm = d["per_minute_range_ms"] or [None, None]
+            fi = d["frame_interval_ms"]
+            L.append("| %s | %.1f | %s | %s to %s | %s to %s | %s (%s to %s) |" % (
+                k, d["minutes"], f(d["median_ms"], 0), f(d["p5_ms"], 0), f(d["p95_ms"], 0), f(pm[0], 0), f(pm[1], 0),
+                f(fi["median"], 2), f(fi["p1"], 2), f(fi["p99"], 2)))
+    ps = RV["pair_scale"]
+    L += ["", "## R-F. Angle scale against the reference from pairs of held poses at most %.0f s apart (gain [95 %% CI], pairs)" % ps["max_gap_s"], "",
+          "Holds per session: " + ", ".join("%s %d" % kv for kv in ps["holds"].items()), "",
+          "| Tracker | All pairs | Yaw pairs | Pitch pairs |", "|---|---|---|---|"]
+    for n in names:
+        if n not in ps:
+            continue
+        L.append("| %s | %s |" % (LABEL[n], " | ".join(
+            "%.3f [%s, %s], %d" % (d["gain"], f(d["ci_low"], 3), f(d["ci_high"], 3), d["pairs"]) if d else "–"
+            for d in (ps[n].get(k) for k in ("all", "yaw_pairs", "pitch_pairs")))))
+    L += ["", "## R-H. Desk-work drift, continuous piecewise-linear fit (two breakpoints by least squares, 1 s medians)", ""]
+    for k, d in RV["piecewise_drift"].items():
+        if d:
+            L.append("- %s: breakpoints %.0f s and %.0f s; slopes %s deg/min; rms residual %.2f deg" % (
+                k, d["breakpoints_s"][0], d["breakpoints_s"][1], ", ".join("%+.1f" % v for v in d["slopes_deg_per_min"]),
+                d["rms_residual_deg"]))
+    co = RV["calibration_only_alignment"]
+    L += ["", "## R-G. Alignment fitted on protocol steps %d-%d only: pooled MAE (deg), whole-session fit in brackets" % tuple(co["steps"]), "",
+          "| Tracker | State | Yaw | Pitch | Roll |", "|---|---|---|---|---|"]
+    for n in names:
+        if n not in co["trackers"]:
+            continue
+        for st in ("still", "moving"):
+            cells = []
+            for ax in ("yaw", "pitch", "roll"):
+                a = (co["trackers"][n][st][ax]["pooled"] or {}).get("mae")
+                b = (RV["agreement"][n]["own"][st][ax]["pooled"] or {}).get("mae")
+                cells.append("%s (%s)" % (f(a), f(b)))
+            L.append("| %s | %s | %s |" % (LABEL[n], st, " | ".join(cells)))
+    return L
+
+
 def main():
     spec_path = sys.argv[1]
     outdir = os.path.join(os.path.dirname(spec_path), "results")
@@ -201,6 +292,9 @@ def main():
                                         for _, r, _ in lat_n])
         d["motion_to_data_median_ms"] = med_range([(r["trackers"][name]["latency_ms"]["motion_to_data"] or {}).get("median") for _, r, _ in lat_n])
         d["motion_to_data_p95_ms"] = med_range([(r["trackers"][name]["latency_ms"]["motion_to_data"] or {}).get("p95") for _, r, _ in lat_n])
+        # revision 1 (X1): motion-to-data with the impulsive-step lag; Table 1 and Figure 3 use these
+        d["m2d_impulsive_median_ms"] = med_range([((r["trackers"][name]["latency_ms"].get("motion_to_data_impulsive")) or {}).get("median") for _, r, _ in lat_n])
+        d["m2d_impulsive_p95_ms"] = med_range([((r["trackers"][name]["latency_ms"].get("motion_to_data_impulsive")) or {}).get("p95") for _, r, _ in lat_n])
         d["app_view_lag_ms"] = med_range([r["trackers"][name]["latency_ms"]["app_view_lag"] for _, r, _ in lat_n])
         idl = [r["trackers"][name]["internal_delay_ms"] for _, r, _ in core_n]
         if name.startswith("airpods"):
@@ -337,7 +431,7 @@ def main():
         DC.append({"label": c["label"], "path": c["path"], "day": c.get("day"), "audio": c.get("audio"), "note": c.get("note", ""),
                    "minutes": minutes, "deg_per_min": yd.get("deg_per_min"), "r2": yd.get("r2"),
                    "rate_hz": dl.get("rate_hz"), "gaps_per_min": (dl.get("intervals_over_2_5x_median") or 0) / minutes,
-                   "heading_jumps": len(rc.get("heading_jumps") or [])})
+                   "heading_jumps": len(rc.get("heading_jumps") or []), "drift_ci": rs.drift_ci(rc, sc, "airpods")})
     N["drift_checks"] = DC
     # Webcam trackers' yaw trend against the reference (the drift control), sessions of 5 min or more
     WT, worst = {}, {}
@@ -377,6 +471,7 @@ def main():
         for name, key in ((apkey(r), "airpods"), ("mediapipe", "mediapipe"), ("vision", "vision")):
             tr = r["trackers"].get(name, {})
             row[key + "_motion_to_data_ms"] = ((tr.get("latency_ms") or {}).get("motion_to_data") or {}).get("median")
+            row[key + "_m2d_impulsive_ms"] = ((tr.get("latency_ms") or {}).get("motion_to_data_impulsive") or {}).get("median")
             agr = tr.get("agreement_latency_compensated_deg") or {}
             for sub in ("still", "moving"):
                 row["%s_geodesic_%s_deg" % (key, sub)] = ((agr.get(sub) or {}).get("geodesic") or {}).get("median")
@@ -395,6 +490,31 @@ def main():
             N["by_audio"][hp][cond] = {"sessions": [row["label"] for row in rows],
                                        "rate_hz": med_range([row["airpods_rate_hz"] for row in rows]),
                                        "gaps_per_min": med_range([row["airpods_gaps_per_min"] for row in rows])}
+
+    # ---- revision 1 (headtrack/paper/revision/PLAN_R1.md): CIs, common subset, not detrended,
+    # per-step latency, drift CIs, camera delay over time, pair scale, calibration-only alignment
+    RV = {"agreement": {}, "coverage": {}, "latency": {}}
+    for name in TRACKERS:
+        RV["agreement"][name] = {"own": rs.agreement(core, name, "own"), "common": rs.agreement(core, name, "common")}
+        if name.startswith("airpods"):
+            RV["agreement"][name]["own_not_detrended"] = rs.agreement(core, name, "own", detrend=False)
+            RV["agreement"][name]["common_not_detrended"] = rs.agreement(core, name, "common", detrend=False)
+        RV["coverage"][name] = rs.coverage(core, name)
+        RV["latency"][name] = rs.latency_steps(lat, name)
+    RV["drift_ci"] = {s["label"]: rs.drift_ci(r, ser, apkey(r)) for s, r, ser in data}
+    RV["drift_ci"].update({c["label"]: c.get("drift_ci") for c in DC})
+    RV["camera_delay"] = {s["label"]: rs.camera_delay(s["path"]) for s, _, _ in data}
+    RV["camera_delay"].update({c["label"]: rs.camera_delay(c["path"]) for c in spec.get("drift_checks", [])})
+    RV["pair_scale"] = rs.pair_scale(core)
+    RV["piecewise_drift"] = {s["label"]: rs.piecewise_drift(r, ser, apkey(r)) for s, r, ser in drift}
+    # Same agreement with A, B fitted on the calibration steps 1-4 only (first 40 s of the protocol)
+    core_cal = []
+    for s, _, _ in core:
+        r2, ser2 = h.analyze_session(s["path"], keep_series=True, align_steps=CALIBRATION_STEPS)
+        core_cal.append((s, r2, ser2))
+    RV["calibration_only_alignment"] = {"steps": list(CALIBRATION_STEPS), "trackers": {
+        name: rs.agreement(core_cal, name, "own") for name in TRACKERS}}
+    N["revision"] = RV
 
     json.dump(N, open(os.path.join(outdir, "numbers.json"), "w"), indent=2)
 
@@ -432,7 +552,7 @@ def main():
     fig, ax = plt.subplots(figsize=(6.3, 2.4))
     names = list(TRACKERS)
     lag = [T[n]["lag_impulsive_ms"]["median"] for n in names]
-    m2d = [T[n]["motion_to_data_median_ms"]["median"] for n in names]
+    m2d = [T[n]["m2d_impulsive_median_ms"]["median"] for n in names]  # revision 1: impulsive-step lag
     y = np.arange(len(names))
     ax.barh(y, m2d, color=[COLOR[n] for n in names], alpha=0.9, zorder=2)
     # each latency session as a marker, one shape per day: the camera delay changed between days
@@ -441,11 +561,11 @@ def main():
     shapes = ("o", "^", "s", "D")
     top = list(m2d)
     FD["latency"] = {"band_ms": [40, 75], "trackers": [{"name": n, "label": LABEL[n], "median_ms": m2d[i], "sessions": [
-        {"label": row["label"], "day": row["day"], "ms": row[n + "_motion_to_data_ms"]} for row in lat_rows
-        if row.get(n + "_motion_to_data_ms") is not None]} for i, n in enumerate(names)]}
+        {"label": row["label"], "day": row["day"], "ms": row[n + "_m2d_impulsive_ms"]} for row in lat_rows
+        if row.get(n + "_m2d_impulsive_ms") is not None]} for i, n in enumerate(names)]}
     for i, n in enumerate(names):
         for d in days:
-            v = [row[n + "_motion_to_data_ms"] for row in lat_rows if row["day"] == d and row.get(n + "_motion_to_data_ms") is not None]
+            v = [row[n + "_m2d_impulsive_ms"] for row in lat_rows if row["day"] == d and row.get(n + "_m2d_impulsive_ms") is not None]
             if v:
                 ax.scatter(v, [i + (days.index(d) - (len(days) - 1) / 2) * 0.22] * len(v), s=11, marker=shapes[days.index(d) % 4],
                            facecolor="white", edgecolor="#222222", linewidth=0.7, zorder=3,
@@ -568,8 +688,9 @@ def main():
     row("Arrivals within 1 ms of the previous (%)", "burst_share", 0, 100)
     row("Gap between arrivals, p99 (ms)", "arrival_gap_p99_ms", 0)
     row("Timestamp lag behind reference, impulsive (ms)", "lag_impulsive_ms")
-    row("Motion-to-data delay, median (ms)", "motion_to_data_median_ms", 0)
-    row("Motion-to-data delay, p95 (ms)", "motion_to_data_p95_ms", 0)
+    row("Motion-to-data delay, median (ms)", "m2d_impulsive_median_ms", 0)
+    row("Motion-to-data delay, p95 (ms)", "m2d_impulsive_p95_ms", 0)
+    row("Motion-to-data delay, median, whole-session lag (as submitted) (ms)", "motion_to_data_median_ms", 0)
     hps = [n for n in TRACKERS if n.startswith("airpods")]
     L.append("| Timestamp to arrival (headphones) / capture to delivery (camera), median (ms) | %s |"
              % " | ".join([mr(T[n]["timestamp_to_arrival_ms"], 0) for n in hps] +
@@ -624,6 +745,7 @@ def main():
         L += ["", "%s by audio (core and drift sessions): " % LABEL[hp] + "; ".join(
             "%s %s: %s Hz, %s gaps/min" % (c, ",".join(conds[c]["sessions"]) or "–", mr(conds[c]["rate_hz"]),
                                             mr(conds[c]["gaps_per_min"])) for c in ("silent", "music"))]
+    L += revision_tables(N["revision"], f)
     open(os.path.join(outdir, "tables.md"), "w").write("\n".join(L) + "\n")
     print("wrote", outdir)
 
